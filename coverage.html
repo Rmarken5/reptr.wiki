@@ -1,0 +1,802 @@
+
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta http-equiv="Content-Type" content="text/html; charset=utf-8">
+		<title>database: Go Coverage Report</title>
+		<style>
+			body {
+				background: black;
+				color: rgb(80, 80, 80);
+			}
+			body, pre, #legend span {
+				font-family: Menlo, monospace;
+				font-weight: bold;
+			}
+			#topbar {
+				background: black;
+				position: fixed;
+				top: 0; left: 0; right: 0;
+				height: 42px;
+				border-bottom: 1px solid rgb(80, 80, 80);
+			}
+			#content {
+				margin-top: 50px;
+			}
+			#nav, #legend {
+				float: left;
+				margin-left: 10px;
+			}
+			#legend {
+				margin-top: 12px;
+			}
+			#nav {
+				margin-top: 10px;
+			}
+			#legend span {
+				margin: 0 5px;
+			}
+			.cov0 { color: rgb(192, 0, 0) }
+.cov1 { color: rgb(128, 128, 128) }
+.cov2 { color: rgb(116, 140, 131) }
+.cov3 { color: rgb(104, 152, 134) }
+.cov4 { color: rgb(92, 164, 137) }
+.cov5 { color: rgb(80, 176, 140) }
+.cov6 { color: rgb(68, 188, 143) }
+.cov7 { color: rgb(56, 200, 146) }
+.cov8 { color: rgb(44, 212, 149) }
+.cov9 { color: rgb(32, 224, 152) }
+.cov10 { color: rgb(20, 236, 155) }
+
+		</style>
+	</head>
+	<body>
+		<div id="topbar">
+			<div id="nav">
+				<select id="files">
+				
+				<option value="file0">github.com/rmarken/reptr/service/internal/database/card_data_access.go (100.0%)</option>
+				
+				<option value="file1">github.com/rmarken/reptr/service/internal/database/deck_data_access.go (95.5%)</option>
+				
+				<option value="file2">github.com/rmarken/reptr/service/internal/database/mocks/repo_mock.go (100.0%)</option>
+				
+				<option value="file3">github.com/rmarken/reptr/service/internal/database/pipeline/pipeline.go (100.0%)</option>
+				
+				<option value="file4">github.com/rmarken/reptr/service/internal/database/repo.go (0.0%)</option>
+				
+				<option value="file5">github.com/rmarken/reptr/service/internal/logic/controller.go (93.8%)</option>
+				
+				<option value="file6">github.com/rmarken/reptr/service/internal/models/card.go (0.0%)</option>
+				
+				</select>
+			</div>
+			<div id="legend">
+				<span>not tracked</span>
+			
+				<span class="cov0">not covered</span>
+				<span class="cov8">covered</span>
+			
+			</div>
+		</div>
+		<div id="content">
+		
+		<pre class="file" id="file0" style="display: none">package database
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "github.com/rmarken/reptr/service/internal/models"
+        "github.com/rs/zerolog"
+        "go.mongodb.org/mongo-driver/bson"
+        "go.mongodb.org/mongo-driver/mongo"
+)
+
+var _ CardDataAccess = &amp;DAO{}
+
+type (
+        CardDataAccess interface {
+                InsertCards(ctx context.Context, card []models.Card) error
+                UpdateCard(ctx context.Context, card models.Card) error
+        }
+        CardDAO struct {
+                collection *mongo.Collection
+                log        zerolog.Logger
+        }
+)
+
+func NewCardDataAccess(db *mongo.Database, log zerolog.Logger) *CardDAO <span class="cov8" title="1">{
+        logger := log.With().Str("module", "CardDAO").Logger()
+        collection := db.Collection("cards")
+        return &amp;CardDAO{
+                collection: collection,
+                log:        logger,
+        }
+}</span>
+
+func (d *CardDAO) InsertCards(ctx context.Context, cards []models.Card) error <span class="cov8" title="1">{
+        logger := d.log.With().Str("method", "insertCard").Logger()
+        logger.Info().Msgf("Inserting cards %v", cards)
+
+        c := make([]interface{}, 0, len(cards))
+        for _, card := range cards </span><span class="cov8" title="1">{
+                c = append(c, card)
+        }</span>
+
+        <span class="cov8" title="1">_, err := d.collection.InsertMany(ctx, c)
+        if err != nil </span><span class="cov8" title="1">{
+                logger.Error().Err(err).Msgf("Inserting cards %v", cards)
+                return errors.Join(fmt.Errorf("error inserting cards: %w", err), ErrInsert)
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (d *CardDAO) UpdateCard(ctx context.Context, card models.Card) error <span class="cov8" title="1">{
+        logger := d.log.With().Str("method", "updateCards").Logger()
+
+        filter := bson.D{{"_id", card.ID}}
+
+        u, err := d.collection.UpdateOne(ctx, filter, bson.M{
+                "$set": card,
+        })
+        if err != nil </span><span class="cov8" title="1">{
+                logger.Error().Err(err).Msgf("Updating card %v", card)
+                return errors.Join(fmt.Errorf("error updating card: %w", err), ErrUpdate)
+        }</span>
+
+        <span class="cov8" title="1">logger.Info().Msgf("Updated: %+v", u)
+
+        return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file1" style="display: none">package database
+
+import (
+        "context"
+        "errors"
+        "fmt"
+        "github.com/rmarken/reptr/service/internal/database/pipeline"
+        "github.com/rmarken/reptr/service/internal/models"
+        "github.com/rs/zerolog"
+        "go.mongodb.org/mongo-driver/bson"
+        "go.mongodb.org/mongo-driver/mongo"
+        "time"
+)
+
+var _ DeckDataAccess = &amp;DAO{}
+
+type (
+        DeckDataAccess interface {
+                InsertDeck(ctx context.Context, deck models.Deck) (string, error)
+                GetWithCards(ctx context.Context, from time.Time, to *time.Time, limit, offset int) ([]models.WithCards, error)
+                AddUserToUpvote(ctx context.Context, deckID, userID string) error
+                RemoveUserFromUpvote(ctx context.Context, deckID, userID string) error
+                AddUserToDownvote(ctx context.Context, deckID, userID string) error
+                RemoveUserFromDownvote(ctx context.Context, deckID, userID string) error
+        }
+
+        DeckDAO struct {
+                collection *mongo.Collection
+                log        zerolog.Logger
+        }
+)
+
+func NewDeckDataAccess(db *mongo.Database, log zerolog.Logger) *DeckDAO <span class="cov8" title="1">{
+        logger := log.With().Str("module", "DAO").Logger()
+        collection := db.Collection("decks")
+        return &amp;DeckDAO{
+                collection: collection,
+                log:        logger,
+        }
+}</span>
+
+func (d *DeckDAO) InsertDeck(ctx context.Context, deck models.Deck) (string, error) <span class="cov8" title="1">{
+        logger := d.log.With().Str("method", "insertDeck").Logger()
+        logger.Info().Msgf("inserting deck %v", deck)
+
+        res, err := d.collection.InsertOne(ctx, deck)
+        if err != nil </span><span class="cov8" title="1">{
+                logger.Error().Err(err).Msgf("inserting deck %v", deck)
+                return "", errors.Join(err, ErrInsert)
+        }</span>
+
+        <span class="cov8" title="1">logger.Debug().Msgf("response: %+v", res.InsertedID)
+
+        prim, ok := res.InsertedID.(string)
+        if !ok </span><span class="cov0" title="0">{
+                logger.Error().Msgf("cannot return object id from inserted deck")
+                return "", errors.Join(fmt.Errorf("error inserting deck: %w", err), ErrInsert)
+        }</span>
+
+        <span class="cov8" title="1">logger.Debug().Msgf("%s", prim)
+        return prim, nil</span>
+}
+
+func (d *DeckDAO) GetWithCards(ctx context.Context, from time.Time, to *time.Time, limit, offset int) ([]models.WithCards, error) <span class="cov8" title="1">{
+        logger := d.log.With().Str("method", "GetWithCards").Logger()
+        logger.Info().Msgf("Getting WithCards %v - %v, limit: %d offset %d", from, to, limit, offset)
+
+        lookupCards :=
+                bson.D{{"$lookup",
+                        bson.D{
+                                {"from", "cards"},
+                                {"localField", "_id"},
+                                {"foreignField", "deck_id"},
+                                {"as", "cards"},
+                        },
+                },
+                }
+
+        filter := append(
+                pipeline.Paginate(from, to, limit, offset),
+                lookupCards,
+        )
+        logger.Debug().Msgf("%+v", filter)
+
+        cur, err := d.collection.Aggregate(ctx, filter)
+        if err != nil </span><span class="cov8" title="1">{
+                return nil, errors.Join(err, ErrAggregate)
+        }</span>
+
+        <span class="cov8" title="1">withCards := make([]models.WithCards, 0)
+        err = cur.All(ctx, &amp;withCards)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov8" title="1">if len(withCards) == 0 </span><span class="cov8" title="1">{
+                return nil, ErrNoResults
+        }</span>
+        <span class="cov8" title="1">return withCards, nil</span>
+}
+
+func (d *DeckDAO) AddUserToUpvote(ctx context.Context, deckID, userID string) error <span class="cov8" title="1">{
+        logger := d.log.With().Str("method", "AddUserToUpvote").Logger()
+        logger.Info().Msgf("adding upvote for user: %s", userID)
+
+        filter := bson.D{{Key: "_id", Value: deckID}}
+        update := bson.D{
+                {"$addToSet", bson.D{
+                        {"user_upvote", userID},
+                }},
+                {"$pull", bson.D{
+                        {"user_downvote", userID},
+                }},
+        }
+
+        logger.Debug().Msgf("%+v", filter)
+
+        _, err := d.collection.UpdateOne(ctx, filter, update)
+        if err != nil </span><span class="cov8" title="1">{
+                return errors.Join(fmt.Errorf("error adding user to upvote: %w", err), ErrUpdate)
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (d *DeckDAO) RemoveUserFromUpvote(ctx context.Context, deckID, userID string) error <span class="cov8" title="1">{
+        logger := d.log.With().Str("method", "AddUserToUpvote").Logger()
+        logger.Info().Msgf("adding upvote for user: %s", userID)
+
+        filter := bson.D{{Key: "_id", Value: deckID}}
+        update := bson.D{
+                {"$pull", bson.D{
+                        {"user_upvote", userID},
+                }},
+        }
+
+        logger.Debug().Msgf("%+v", filter)
+
+        _, err := d.collection.UpdateOne(ctx, filter, update)
+        if err != nil </span><span class="cov8" title="1">{
+                return errors.Join(fmt.Errorf("error removing user from upvote: %w", err), ErrUpdate)
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (d *DeckDAO) AddUserToDownvote(ctx context.Context, deckID, userID string) error <span class="cov8" title="1">{
+        logger := d.log.With().Str("method", "AddUserToDownvote").Logger()
+        logger.Info().Msgf("adding downvote for user: %s", userID)
+
+        filter := bson.D{{Key: "_id", Value: deckID}}
+        update := bson.D{
+                {"$addToSet", bson.D{
+                        {"user_downvote", userID},
+                }},
+                {"$pull", bson.D{
+                        {"user_upvote", userID},
+                }},
+        }
+
+        logger.Debug().Msgf("%+v", filter)
+
+        _, err := d.collection.UpdateOne(ctx, filter, update)
+        if err != nil </span><span class="cov8" title="1">{
+                return errors.Join(fmt.Errorf("error adding user to downvote: %w", err), ErrUpdate)
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (d *DeckDAO) RemoveUserFromDownvote(ctx context.Context, deckID, userID string) error <span class="cov8" title="1">{
+        logger := d.log.With().Str("method", "RemoveUserFromDownvote").Logger()
+        logger.Info().Msgf("adding upvote for user: %s", userID)
+
+        filter := bson.D{{Key: "_id", Value: deckID}}
+        update := bson.D{
+                {"$pull", bson.D{
+                        {"user_upvote", userID},
+                }},
+        }
+
+        logger.Debug().Msgf("%+v", filter)
+
+        _, err := d.collection.UpdateOne(ctx, filter, update)
+        if err != nil </span><span class="cov8" title="1">{
+                return errors.Join(fmt.Errorf("error removing user from downvote: %w", err), ErrUpdate)
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file2" style="display: none">// Code generated by MockGen. DO NOT EDIT.
+// Source: github.com/rmarken/reptr/service/internal/database (interfaces: Repository)
+//
+// Generated by this command:
+//
+//        mockgen -destination ./mocks/repo_mock.go -package database . Repository
+//
+// Package database is a generated GoMock package.
+package database
+
+import (
+        context "context"
+        reflect "reflect"
+        time "time"
+
+        models "github.com/rmarken/reptr/service/internal/models"
+        gomock "go.uber.org/mock/gomock"
+)
+
+// MockRepository is a mock of Repository interface.
+type MockRepository struct {
+        ctrl     *gomock.Controller
+        recorder *MockRepositoryMockRecorder
+}
+
+// MockRepositoryMockRecorder is the mock recorder for MockRepository.
+type MockRepositoryMockRecorder struct {
+        mock *MockRepository
+}
+
+// NewMockRepository creates a new mock instance.
+func NewMockRepository(ctrl *gomock.Controller) *MockRepository <span class="cov8" title="1">{
+        mock := &amp;MockRepository{ctrl: ctrl}
+        mock.recorder = &amp;MockRepositoryMockRecorder{mock}
+        return mock
+}</span>
+
+// EXPECT returns an object that allows the caller to indicate expected use.
+func (m *MockRepository) EXPECT() *MockRepositoryMockRecorder <span class="cov8" title="1">{
+        return m.recorder
+}</span>
+
+// AddUserToDownvote mocks base method.
+func (m *MockRepository) AddUserToDownvote(arg0 context.Context, arg1, arg2 string) error <span class="cov8" title="1">{
+        m.ctrl.T.Helper()
+        ret := m.ctrl.Call(m, "AddUserToDownvote", arg0, arg1, arg2)
+        ret0, _ := ret[0].(error)
+        return ret0
+}</span>
+
+// AddUserToDownvote indicates an expected call of AddUserToDownvote.
+func (mr *MockRepositoryMockRecorder) AddUserToDownvote(arg0, arg1, arg2 any) *gomock.Call <span class="cov8" title="1">{
+        mr.mock.ctrl.T.Helper()
+        return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddUserToDownvote", reflect.TypeOf((*MockRepository)(nil).AddUserToDownvote), arg0, arg1, arg2)
+}</span>
+
+// AddUserToUpvote mocks base method.
+func (m *MockRepository) AddUserToUpvote(arg0 context.Context, arg1, arg2 string) error <span class="cov8" title="1">{
+        m.ctrl.T.Helper()
+        ret := m.ctrl.Call(m, "AddUserToUpvote", arg0, arg1, arg2)
+        ret0, _ := ret[0].(error)
+        return ret0
+}</span>
+
+// AddUserToUpvote indicates an expected call of AddUserToUpvote.
+func (mr *MockRepositoryMockRecorder) AddUserToUpvote(arg0, arg1, arg2 any) *gomock.Call <span class="cov8" title="1">{
+        mr.mock.ctrl.T.Helper()
+        return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "AddUserToUpvote", reflect.TypeOf((*MockRepository)(nil).AddUserToUpvote), arg0, arg1, arg2)
+}</span>
+
+// GetWithCards mocks base method.
+func (m *MockRepository) GetWithCards(arg0 context.Context, arg1 time.Time, arg2 *time.Time, arg3, arg4 int) ([]models.WithCards, error) <span class="cov8" title="1">{
+        m.ctrl.T.Helper()
+        ret := m.ctrl.Call(m, "GetWithCards", arg0, arg1, arg2, arg3, arg4)
+        ret0, _ := ret[0].([]models.WithCards)
+        ret1, _ := ret[1].(error)
+        return ret0, ret1
+}</span>
+
+// GetWithCards indicates an expected call of GetWithCards.
+func (mr *MockRepositoryMockRecorder) GetWithCards(arg0, arg1, arg2, arg3, arg4 any) *gomock.Call <span class="cov8" title="1">{
+        mr.mock.ctrl.T.Helper()
+        return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetWithCards", reflect.TypeOf((*MockRepository)(nil).GetWithCards), arg0, arg1, arg2, arg3, arg4)
+}</span>
+
+// InsertCards mocks base method.
+func (m *MockRepository) InsertCards(arg0 context.Context, arg1 []models.Card) error <span class="cov8" title="1">{
+        m.ctrl.T.Helper()
+        ret := m.ctrl.Call(m, "InsertCards", arg0, arg1)
+        ret0, _ := ret[0].(error)
+        return ret0
+}</span>
+
+// InsertCards indicates an expected call of InsertCards.
+func (mr *MockRepositoryMockRecorder) InsertCards(arg0, arg1 any) *gomock.Call <span class="cov8" title="1">{
+        mr.mock.ctrl.T.Helper()
+        return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertCards", reflect.TypeOf((*MockRepository)(nil).InsertCards), arg0, arg1)
+}</span>
+
+// InsertDeck mocks base method.
+func (m *MockRepository) InsertDeck(arg0 context.Context, arg1 models.Deck) (string, error) <span class="cov8" title="1">{
+        m.ctrl.T.Helper()
+        ret := m.ctrl.Call(m, "InsertDeck", arg0, arg1)
+        ret0, _ := ret[0].(string)
+        ret1, _ := ret[1].(error)
+        return ret0, ret1
+}</span>
+
+// InsertDeck indicates an expected call of InsertDeck.
+func (mr *MockRepositoryMockRecorder) InsertDeck(arg0, arg1 any) *gomock.Call <span class="cov8" title="1">{
+        mr.mock.ctrl.T.Helper()
+        return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "InsertDeck", reflect.TypeOf((*MockRepository)(nil).InsertDeck), arg0, arg1)
+}</span>
+
+// RemoveUserFromDownvote mocks base method.
+func (m *MockRepository) RemoveUserFromDownvote(arg0 context.Context, arg1, arg2 string) error <span class="cov8" title="1">{
+        m.ctrl.T.Helper()
+        ret := m.ctrl.Call(m, "RemoveUserFromDownvote", arg0, arg1, arg2)
+        ret0, _ := ret[0].(error)
+        return ret0
+}</span>
+
+// RemoveUserFromDownvote indicates an expected call of RemoveUserFromDownvote.
+func (mr *MockRepositoryMockRecorder) RemoveUserFromDownvote(arg0, arg1, arg2 any) *gomock.Call <span class="cov8" title="1">{
+        mr.mock.ctrl.T.Helper()
+        return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveUserFromDownvote", reflect.TypeOf((*MockRepository)(nil).RemoveUserFromDownvote), arg0, arg1, arg2)
+}</span>
+
+// RemoveUserFromUpvote mocks base method.
+func (m *MockRepository) RemoveUserFromUpvote(arg0 context.Context, arg1, arg2 string) error <span class="cov8" title="1">{
+        m.ctrl.T.Helper()
+        ret := m.ctrl.Call(m, "RemoveUserFromUpvote", arg0, arg1, arg2)
+        ret0, _ := ret[0].(error)
+        return ret0
+}</span>
+
+// RemoveUserFromUpvote indicates an expected call of RemoveUserFromUpvote.
+func (mr *MockRepositoryMockRecorder) RemoveUserFromUpvote(arg0, arg1, arg2 any) *gomock.Call <span class="cov8" title="1">{
+        mr.mock.ctrl.T.Helper()
+        return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RemoveUserFromUpvote", reflect.TypeOf((*MockRepository)(nil).RemoveUserFromUpvote), arg0, arg1, arg2)
+}</span>
+
+// UpdateCard mocks base method.
+func (m *MockRepository) UpdateCard(arg0 context.Context, arg1 models.Card) error <span class="cov8" title="1">{
+        m.ctrl.T.Helper()
+        ret := m.ctrl.Call(m, "UpdateCard", arg0, arg1)
+        ret0, _ := ret[0].(error)
+        return ret0
+}</span>
+
+// UpdateCard indicates an expected call of UpdateCard.
+func (mr *MockRepositoryMockRecorder) UpdateCard(arg0, arg1 any) *gomock.Call <span class="cov8" title="1">{
+        mr.mock.ctrl.T.Helper()
+        return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateCard", reflect.TypeOf((*MockRepository)(nil).UpdateCard), arg0, arg1)
+}</span>
+</pre>
+		
+		<pre class="file" id="file3" style="display: none">package pipeline
+
+import (
+        "go.mongodb.org/mongo-driver/bson"
+        "go.mongodb.org/mongo-driver/mongo"
+        "time"
+)
+
+type SortOrder int
+
+const (
+        Asc  SortOrder = 1
+        Desc           = -1
+)
+
+func Paginate(from time.Time, to *time.Time, lim, os int) mongo.Pipeline <span class="cov8" title="1">{
+        pl := mongo.Pipeline{
+                match(from, to),
+                sortBy(Asc),
+        }
+        if lim &gt; 0 </span><span class="cov8" title="1">{
+                pl = append(pl, limit(lim))
+        }</span>
+        <span class="cov8" title="1">pl = append(pl, offset(os))
+
+        return pl</span>
+}
+
+func match(from time.Time, to *time.Time) bson.D <span class="cov8" title="1">{
+        span := bson.D{{"$gte", from}}
+        if to != nil </span><span class="cov8" title="1">{
+                span = append(span, bson.E{Key: "$lt", Value: *to})
+        }</span>
+        <span class="cov8" title="1">return bson.D{
+                {"$match",
+                        bson.D{
+                                {"created_at",
+                                        span,
+                                },
+                        },
+                },
+        }</span>
+}
+
+func sortBy(sortBy SortOrder) bson.D <span class="cov8" title="1">{
+        return bson.D{{"$sort", bson.D{{"created_at", int(sortBy)}}}}
+}</span>
+
+func limit(l int) bson.D <span class="cov8" title="1">{
+        return bson.D{{"$limit", l}}
+
+}</span>
+
+func offset(o int) bson.D <span class="cov8" title="1">{
+        return bson.D{{"$skip", o}}
+}</span>
+</pre>
+		
+		<pre class="file" id="file4" style="display: none">package database
+
+import (
+        "github.com/rs/zerolog"
+        "go.mongodb.org/mongo-driver/mongo"
+)
+
+//go:generate mockgen -destination ./mocks/repo_mock.go -package database . Repository
+
+type (
+        Repository interface {
+                CardDataAccess
+                DeckDataAccess
+        }
+        DAO struct {
+                CardDataAccess
+                DeckDataAccess
+        }
+)
+
+func NewRepository(logger zerolog.Logger, db *mongo.Database) *DAO <span class="cov0" title="0">{
+        l := logger.With().Str("module", "Repository").Logger()
+        return &amp;DAO{
+                NewCardDataAccess(db, l),
+                NewDeckDataAccess(db, l),
+        }
+}</span>
+</pre>
+		
+		<pre class="file" id="file5" style="display: none">package logic
+
+import (
+        "context"
+        "github.com/rmarken/reptr/service/internal/database"
+        "github.com/rmarken/reptr/service/internal/models"
+        "github.com/rs/zerolog"
+        "go.mongodb.org/mongo-driver/mongo"
+        "time"
+)
+
+type (
+        Controller interface {
+                InsertDeck(ctx context.Context, deck models.Deck) (string, error)
+                GetDecks(ctx context.Context, from time.Time, to *time.Time, limit, offset int) ([]models.WithCards, error)
+                AddCardToDeck(ctx context.Context, deckID string, card models.Card) error
+                UpdateCard(ctx context.Context, card models.Card) error
+                UpvoteDeck(ctx context.Context, deckID, userID string) error
+                RemoveUpvoteDeck(ctx context.Context, deckID, userID string) error
+                DownvoteDeck(ctx context.Context, deckID, userID string) error
+                RemoveDownvoteDeck(ctx context.Context, deckID, userID string) error
+        }
+
+        Logic struct {
+                logger zerolog.Logger
+                repo   database.Repository
+        }
+)
+
+func New(logger zerolog.Logger, db *mongo.Database) *Logic <span class="cov0" title="0">{
+        l := logger.With().Str("module", "logic").Logger()
+        return &amp;Logic{
+                logger: l,
+                repo:   database.NewRepository(l, db),
+        }
+}</span>
+
+// InsertDeck attempts to insert [models.Deck] into mongo. If repo returns an error, the error is logged and returned.
+func (l *Logic) InsertDeck(ctx context.Context, deck models.Deck) (string, error) <span class="cov8" title="1">{
+        logger := l.logger.With().Str("module", "InsertDeck").Logger()
+        logger.Info().Msgf("insertDeck: %+v", deck)
+
+        id, err := l.repo.InsertDeck(ctx, deck)
+        if err != nil </span><span class="cov8" title="1">{
+                l.logger.Error().Err(err).Msg("while inserting deck")
+                return "", err
+        }</span>
+        <span class="cov8" title="1">return id, nil</span>
+}
+
+// GetDecks will attempt to get [[]models.WithCards] given a time period.
+// From time is required. If to is not provided, it defaults to the EOD of from.
+func (l *Logic) GetDecks(ctx context.Context, from time.Time, to *time.Time, limit, offset int) ([]models.WithCards, error) <span class="cov8" title="1">{
+        logger := l.logger.With().Str("module", "getDecks").Logger()
+        if to == nil </span><span class="cov8" title="1">{
+                endOfDayFrom := time.Date(from.Year(), from.Month(), from.Day(), 23, 59, 59, 0, from.Location())
+                to = &amp;endOfDayFrom
+        }</span>
+        <span class="cov8" title="1">logger.Info().Msgf("GetDecks between %s - %s with limit %d: starting at: %d ", from.Format(time.RFC3339), to.Format(time.RFC3339), limit, offset)
+
+        if to.Before(from) </span><span class="cov8" title="1">{
+                return nil, ErrInvalidToBeforeFrom
+        }</span>
+
+        <span class="cov8" title="1">cards, err := l.repo.GetWithCards(ctx, from, to, limit, offset)
+        if err != nil </span><span class="cov0" title="0">{
+                logger.Error().Err(err).Msg("while getting cards")
+                return nil, err
+        }</span>
+
+        <span class="cov8" title="1">return cards, nil</span>
+}
+
+// AddCardToDeck adds a single [models.Card] to a given deck by ID.
+func (l *Logic) AddCardToDeck(ctx context.Context, deckID string, card models.Card) error <span class="cov8" title="1">{
+        logger := l.logger.With().Str("module", "addCardToDeck").Logger()
+        logger.Info().Msgf("Adding card: %v to deck: %s", card, deckID)
+
+        card.DeckID = deckID
+        err := l.repo.InsertCards(ctx, []models.Card{card})
+        if err != nil </span><span class="cov8" title="1">{
+                logger.Error().Err(err).Msg("while inserting card")
+                return err
+        }</span>
+
+        <span class="cov8" title="1">return nil</span>
+}
+
+// UpdateCard will update a card
+func (l *Logic) UpdateCard(ctx context.Context, card models.Card) error <span class="cov8" title="1">{
+        logger := l.logger.With().Str("module", "UpdateCard").Logger()
+        logger.Info().Msgf("updating with card: %v", card)
+
+        err := l.repo.UpdateCard(ctx, card)
+        if err != nil </span><span class="cov8" title="1">{
+                logger.Error().Err(err).Msgf("while updating card")
+                return err
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (l *Logic) UpvoteDeck(ctx context.Context, deckID, userID string) error <span class="cov8" title="1">{
+        logger := l.logger.With().Str("module", "UpvoteDeck").Logger()
+        logger.Info().Msgf("Upvote deck %s for %s", deckID, userID)
+
+        err := l.repo.AddUserToUpvote(ctx, deckID, userID)
+        if err != nil </span><span class="cov8" title="1">{
+                logger.Error().Err(err).Msgf("while upvoting deck")
+                return err
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (l *Logic) RemoveUpvoteDeck(ctx context.Context, deckID, userID string) error <span class="cov8" title="1">{
+        logger := l.logger.With().Str("module", "RemoveUpvoteDeck").Logger()
+        logger.Info().Msgf("remove upvote: deck %s for %s", deckID, userID)
+
+        err := l.repo.RemoveUserFromUpvote(ctx, deckID, userID)
+        if err != nil </span><span class="cov8" title="1">{
+                logger.Error().Err(err).Msgf("while removing upvote")
+                return err
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (l *Logic) DownvoteDeck(ctx context.Context, deckID, userID string) error <span class="cov8" title="1">{
+        logger := l.logger.With().Str("module", "DownvoteDeck").Logger()
+        logger.Info().Msgf("downvote deck: %s for %s", deckID, userID)
+
+        err := l.repo.AddUserToDownvote(ctx, deckID, userID)
+        if err != nil </span><span class="cov8" title="1">{
+                logger.Error().Err(err).Msgf("while adding downvote")
+                return err
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+
+func (l *Logic) RemoveDownvoteDeck(ctx context.Context, deckID, userID string) error <span class="cov8" title="1">{
+        logger := l.logger.With().Str("module", "RemoveDownvoteDeck").Logger()
+        logger.Info().Msgf("remove downvote deck: %s for %s", deckID, userID)
+
+        err := l.repo.RemoveUserFromDownvote(ctx, deckID, userID)
+        if err != nil </span><span class="cov8" title="1">{
+                logger.Error().Err(err).Msgf("while removing downvote")
+                return err
+        }</span>
+        <span class="cov8" title="1">return nil</span>
+}
+</pre>
+		
+		<pre class="file" id="file6" style="display: none">package models
+
+import "time"
+
+type (
+        Type int
+        Card struct {
+                ID        string    `bson:"_id"`
+                Front     string    `bson:"front,omitempty"`
+                Back      string    `bson:"back,omitempty"`
+                Kind      Type      `bson:"type,omitempty"`
+                DeckID    string    `bson:"deck_id,omitempty"`
+                CreatedAt time.Time `bson:"created_at,omitempty"`
+                UpdatedAt time.Time `bson:"update_at,omitempty"`
+        }
+)
+
+const (
+        BasicCard = iota
+        MultipleChoice
+)
+
+func (c Type) String() string <span class="cov0" title="0">{
+        switch c </span>{
+        case BasicCard:<span class="cov0" title="0">
+                return "basic"</span>
+        case MultipleChoice:<span class="cov0" title="0">
+                return "multiple choice"</span>
+        }
+        <span class="cov0" title="0">return "unknown"</span>
+}
+</pre>
+		
+		</div>
+	</body>
+	<script>
+	(function() {
+		var files = document.getElementById('files');
+		var visible;
+		files.addEventListener('change', onChange, false);
+		function select(part) {
+			if (visible)
+				visible.style.display = 'none';
+			visible = document.getElementById(part);
+			if (!visible)
+				return;
+			files.value = part;
+			visible.style.display = 'block';
+			location.hash = part;
+		}
+		function onChange() {
+			select(files.value);
+			window.scrollTo(0, 0);
+		}
+		if (location.hash != "") {
+			select(location.hash.substr(1));
+		}
+		if (!visible) {
+			select("file0");
+		}
+	})();
+	</script>
+</html>
