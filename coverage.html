@@ -55,15 +55,15 @@
 			<div id="nav">
 				<select id="files">
 				
-				<option value="file0">github.com/rmarken/reptr/api/reptr.gen.go (4.8%)</option>
+				<option value="file0">github.com/rmarken/reptr/api/reptr.gen.go (2.3%)</option>
 				
-				<option value="file1">github.com/rmarken/reptr/service/internal/api/reptr.go (95.5%)</option>
+				<option value="file1">github.com/rmarken/reptr/service/internal/api/reptr.go (26.8%)</option>
 				
 				<option value="file2">github.com/rmarken/reptr/service/internal/database/card_data_access.go (100.0%)</option>
 				
 				<option value="file3">github.com/rmarken/reptr/service/internal/database/deck_data_access.go (95.5%)</option>
 				
-				<option value="file4">github.com/rmarken/reptr/service/internal/database/group_data_access.go (94.4%)</option>
+				<option value="file4">github.com/rmarken/reptr/service/internal/database/group_data_access.go (94.2%)</option>
 				
 				<option value="file5">github.com/rmarken/reptr/service/internal/database/mocks/repo_mock.go (58.1%)</option>
 				
@@ -71,7 +71,7 @@
 				
 				<option value="file7">github.com/rmarken/reptr/service/internal/database/repo.go (0.0%)</option>
 				
-				<option value="file8">github.com/rmarken/reptr/service/internal/logic/controller.go (66.7%)</option>
+				<option value="file8">github.com/rmarken/reptr/service/internal/logic/controller.go (59.8%)</option>
 				
 				<option value="file9">github.com/rmarken/reptr/service/internal/logic/mocks/controller_mock.go (14.9%)</option>
 				
@@ -121,6 +121,14 @@ type Deck struct {
         UpdatedAt time.Time `json:"updated_at"`
 }
 
+// DeckName defines model for DeckName.
+type DeckName struct {
+        DeckName string `json:"deck_name"`
+}
+
+// DocumentID defines model for DocumentID.
+type DocumentID = string
+
 // ErrorObject defines model for ErrorObject.
 type ErrorObject struct {
         // Error A brief error message indicating an internal server error.
@@ -141,6 +149,11 @@ type Group struct {
         UpdatedAt time.Time `json:"updated_at"`
 }
 
+// GroupName defines model for GroupName.
+type GroupName struct {
+        GroupName string `json:"group_name"`
+}
+
 // GroupWithDecks defines model for GroupWithDecks.
 type GroupWithDecks struct {
         CreatedAt time.Time `json:"created_at"`
@@ -150,6 +163,9 @@ type GroupWithDecks struct {
         UpdatedAt time.Time `json:"updated_at"`
 }
 
+// ConflictError defines model for ConflictError.
+type ConflictError = ErrorObject
+
 // GetGroups defines model for GetGroups.
 type GetGroups = []GroupWithDecks
 
@@ -158,6 +174,12 @@ type InternalServerError = ErrorObject
 
 // UserError defines model for UserError.
 type UserError = ErrorObject
+
+// AddDeckRequest defines model for AddDeckRequest.
+type AddDeckRequest = DeckName
+
+// AddGroupRequest defines model for AddGroupRequest.
+type AddGroupRequest = GroupName
 
 // GetGroupsParams defines parameters for GetGroups.
 type GetGroupsParams struct {
@@ -173,6 +195,12 @@ type GetGroupsParams struct {
         // Offset number to start results from
         Offset int `form:"offset" json:"offset"`
 }
+
+// AddDeckJSONRequestBody defines body for AddDeck for application/json ContentType.
+type AddDeckJSONRequestBody = DeckName
+
+// AddGroupJSONRequestBody defines body for AddGroup for application/json ContentType.
+type AddGroupJSONRequestBody = GroupName
 
 // RequestEditorFn  is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -247,8 +275,81 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption <span class="cov0" tit
 
 // The interface specification for the client above.
 type ClientInterface interface {
+        // AddDeckWithBody request with any body
+        AddDeckWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+        AddDeck(ctx context.Context, body AddDeckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+        // AddGroupWithBody request with any body
+        AddGroupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+        AddGroup(ctx context.Context, body AddGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+        // AddDeckToGroup request
+        AddDeckToGroup(ctx context.Context, groupId string, deckId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
         // GetGroups request
         GetGroups(ctx context.Context, params *GetGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+func (c *Client) AddDeckWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) <span class="cov0" title="0">{
+        req, err := NewAddDeckRequestWithBody(c.Server, contentType, body)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">req = req.WithContext(ctx)
+        if err := c.applyEditors(ctx, req, reqEditors); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return c.Client.Do(req)</span>
+}
+
+func (c *Client) AddDeck(ctx context.Context, body AddDeckJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) <span class="cov0" title="0">{
+        req, err := NewAddDeckRequest(c.Server, body)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">req = req.WithContext(ctx)
+        if err := c.applyEditors(ctx, req, reqEditors); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return c.Client.Do(req)</span>
+}
+
+func (c *Client) AddGroupWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) <span class="cov0" title="0">{
+        req, err := NewAddGroupRequestWithBody(c.Server, contentType, body)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">req = req.WithContext(ctx)
+        if err := c.applyEditors(ctx, req, reqEditors); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return c.Client.Do(req)</span>
+}
+
+func (c *Client) AddGroup(ctx context.Context, body AddGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) <span class="cov0" title="0">{
+        req, err := NewAddGroupRequest(c.Server, body)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">req = req.WithContext(ctx)
+        if err := c.applyEditors(ctx, req, reqEditors); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return c.Client.Do(req)</span>
+}
+
+func (c *Client) AddDeckToGroup(ctx context.Context, groupId string, deckId string, reqEditors ...RequestEditorFn) (*http.Response, error) <span class="cov0" title="0">{
+        req, err := NewAddDeckToGroupRequest(c.Server, groupId, deckId)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">req = req.WithContext(ctx)
+        if err := c.applyEditors(ctx, req, reqEditors); err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return c.Client.Do(req)</span>
 }
 
 func (c *Client) GetGroups(ctx context.Context, params *GetGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) <span class="cov0" title="0">{
@@ -261,6 +362,127 @@ func (c *Client) GetGroups(ctx context.Context, params *GetGroupsParams, reqEdit
                 return nil, err
         }</span>
         <span class="cov0" title="0">return c.Client.Do(req)</span>
+}
+
+// NewAddDeckRequest calls the generic AddDeck builder with application/json body
+func NewAddDeckRequest(server string, body AddDeckJSONRequestBody) (*http.Request, error) <span class="cov0" title="0">{
+        var bodyReader io.Reader
+        buf, err := json.Marshal(body)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">bodyReader = bytes.NewReader(buf)
+        return NewAddDeckRequestWithBody(server, "application/json", bodyReader)</span>
+}
+
+// NewAddDeckRequestWithBody generates requests for AddDeck with any type of body
+func NewAddDeckRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) <span class="cov0" title="0">{
+        var err error
+
+        serverURL, err := url.Parse(server)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">operationPath := fmt.Sprintf("/api/v1/deck")
+        if operationPath[0] == '/' </span><span class="cov0" title="0">{
+                operationPath = "." + operationPath
+        }</span>
+
+        <span class="cov0" title="0">queryURL, err := serverURL.Parse(operationPath)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">req, err := http.NewRequest("POST", queryURL.String(), body)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">req.Header.Add("Content-Type", contentType)
+
+        return req, nil</span>
+}
+
+// NewAddGroupRequest calls the generic AddGroup builder with application/json body
+func NewAddGroupRequest(server string, body AddGroupJSONRequestBody) (*http.Request, error) <span class="cov0" title="0">{
+        var bodyReader io.Reader
+        buf, err := json.Marshal(body)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">bodyReader = bytes.NewReader(buf)
+        return NewAddGroupRequestWithBody(server, "application/json", bodyReader)</span>
+}
+
+// NewAddGroupRequestWithBody generates requests for AddGroup with any type of body
+func NewAddGroupRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) <span class="cov0" title="0">{
+        var err error
+
+        serverURL, err := url.Parse(server)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">operationPath := fmt.Sprintf("/api/v1/group")
+        if operationPath[0] == '/' </span><span class="cov0" title="0">{
+                operationPath = "." + operationPath
+        }</span>
+
+        <span class="cov0" title="0">queryURL, err := serverURL.Parse(operationPath)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">req, err := http.NewRequest("POST", queryURL.String(), body)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">req.Header.Add("Content-Type", contentType)
+
+        return req, nil</span>
+}
+
+// NewAddDeckToGroupRequest generates requests for AddDeckToGroup
+func NewAddDeckToGroupRequest(server string, groupId string, deckId string) (*http.Request, error) <span class="cov0" title="0">{
+        var err error
+
+        var pathParam0 string
+
+        pathParam0, err = runtime.StyleParamWithLocation("simple", false, "group_id", runtime.ParamLocationPath, groupId)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">var pathParam1 string
+
+        pathParam1, err = runtime.StyleParamWithLocation("simple", false, "deck_id", runtime.ParamLocationPath, deckId)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">serverURL, err := url.Parse(server)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">operationPath := fmt.Sprintf("/api/v1/group/%s/deck/%s", pathParam0, pathParam1)
+        if operationPath[0] == '/' </span><span class="cov0" title="0">{
+                operationPath = "." + operationPath
+        }</span>
+
+        <span class="cov0" title="0">queryURL, err := serverURL.Parse(operationPath)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">req, err := http.NewRequest("PUT", queryURL.String(), nil)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">return req, nil</span>
 }
 
 // NewGetGroupsRequest generates requests for GetGroups
@@ -391,8 +613,93 @@ func WithBaseURL(baseURL string) ClientOption <span class="cov0" title="0">{
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
+        // AddDeckWithBodyWithResponse request with any body
+        AddDeckWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddDeckResponse, error)
+
+        AddDeckWithResponse(ctx context.Context, body AddDeckJSONRequestBody, reqEditors ...RequestEditorFn) (*AddDeckResponse, error)
+
+        // AddGroupWithBodyWithResponse request with any body
+        AddGroupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddGroupResponse, error)
+
+        AddGroupWithResponse(ctx context.Context, body AddGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*AddGroupResponse, error)
+
+        // AddDeckToGroupWithResponse request
+        AddDeckToGroupWithResponse(ctx context.Context, groupId string, deckId string, reqEditors ...RequestEditorFn) (*AddDeckToGroupResponse, error)
+
         // GetGroupsWithResponse request
         GetGroupsWithResponse(ctx context.Context, params *GetGroupsParams, reqEditors ...RequestEditorFn) (*GetGroupsResponse, error)
+}
+
+type AddDeckResponse struct {
+        Body         []byte
+        HTTPResponse *http.Response
+        JSON400      *UserError
+        JSON409      *ConflictError
+        JSON500      *InternalServerError
+}
+
+// Status returns HTTPResponse.Status
+func (r AddDeckResponse) Status() string <span class="cov0" title="0">{
+        if r.HTTPResponse != nil </span><span class="cov0" title="0">{
+                return r.HTTPResponse.Status
+        }</span>
+        <span class="cov0" title="0">return http.StatusText(0)</span>
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddDeckResponse) StatusCode() int <span class="cov0" title="0">{
+        if r.HTTPResponse != nil </span><span class="cov0" title="0">{
+                return r.HTTPResponse.StatusCode
+        }</span>
+        <span class="cov0" title="0">return 0</span>
+}
+
+type AddGroupResponse struct {
+        Body         []byte
+        HTTPResponse *http.Response
+        JSON400      *UserError
+        JSON409      *ConflictError
+        JSON500      *InternalServerError
+}
+
+// Status returns HTTPResponse.Status
+func (r AddGroupResponse) Status() string <span class="cov0" title="0">{
+        if r.HTTPResponse != nil </span><span class="cov0" title="0">{
+                return r.HTTPResponse.Status
+        }</span>
+        <span class="cov0" title="0">return http.StatusText(0)</span>
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddGroupResponse) StatusCode() int <span class="cov0" title="0">{
+        if r.HTTPResponse != nil </span><span class="cov0" title="0">{
+                return r.HTTPResponse.StatusCode
+        }</span>
+        <span class="cov0" title="0">return 0</span>
+}
+
+type AddDeckToGroupResponse struct {
+        Body         []byte
+        HTTPResponse *http.Response
+        JSON400      *UserError
+        JSON409      *ConflictError
+        JSON500      *InternalServerError
+}
+
+// Status returns HTTPResponse.Status
+func (r AddDeckToGroupResponse) Status() string <span class="cov0" title="0">{
+        if r.HTTPResponse != nil </span><span class="cov0" title="0">{
+                return r.HTTPResponse.Status
+        }</span>
+        <span class="cov0" title="0">return http.StatusText(0)</span>
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddDeckToGroupResponse) StatusCode() int <span class="cov0" title="0">{
+        if r.HTTPResponse != nil </span><span class="cov0" title="0">{
+                return r.HTTPResponse.StatusCode
+        }</span>
+        <span class="cov0" title="0">return 0</span>
 }
 
 type GetGroupsResponse struct {
@@ -419,6 +726,49 @@ func (r GetGroupsResponse) StatusCode() int <span class="cov0" title="0">{
         <span class="cov0" title="0">return 0</span>
 }
 
+// AddDeckWithBodyWithResponse request with arbitrary body returning *AddDeckResponse
+func (c *ClientWithResponses) AddDeckWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddDeckResponse, error) <span class="cov0" title="0">{
+        rsp, err := c.AddDeckWithBody(ctx, contentType, body, reqEditors...)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return ParseAddDeckResponse(rsp)</span>
+}
+
+func (c *ClientWithResponses) AddDeckWithResponse(ctx context.Context, body AddDeckJSONRequestBody, reqEditors ...RequestEditorFn) (*AddDeckResponse, error) <span class="cov0" title="0">{
+        rsp, err := c.AddDeck(ctx, body, reqEditors...)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return ParseAddDeckResponse(rsp)</span>
+}
+
+// AddGroupWithBodyWithResponse request with arbitrary body returning *AddGroupResponse
+func (c *ClientWithResponses) AddGroupWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddGroupResponse, error) <span class="cov0" title="0">{
+        rsp, err := c.AddGroupWithBody(ctx, contentType, body, reqEditors...)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return ParseAddGroupResponse(rsp)</span>
+}
+
+func (c *ClientWithResponses) AddGroupWithResponse(ctx context.Context, body AddGroupJSONRequestBody, reqEditors ...RequestEditorFn) (*AddGroupResponse, error) <span class="cov0" title="0">{
+        rsp, err := c.AddGroup(ctx, body, reqEditors...)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return ParseAddGroupResponse(rsp)</span>
+}
+
+// AddDeckToGroupWithResponse request returning *AddDeckToGroupResponse
+func (c *ClientWithResponses) AddDeckToGroupWithResponse(ctx context.Context, groupId string, deckId string, reqEditors ...RequestEditorFn) (*AddDeckToGroupResponse, error) <span class="cov0" title="0">{
+        rsp, err := c.AddDeckToGroup(ctx, groupId, deckId, reqEditors...)
+        if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+        <span class="cov0" title="0">return ParseAddDeckToGroupResponse(rsp)</span>
+}
+
 // GetGroupsWithResponse request returning *GetGroupsResponse
 func (c *ClientWithResponses) GetGroupsWithResponse(ctx context.Context, params *GetGroupsParams, reqEditors ...RequestEditorFn) (*GetGroupsResponse, error) <span class="cov0" title="0">{
         rsp, err := c.GetGroups(ctx, params, reqEditors...)
@@ -426,6 +776,126 @@ func (c *ClientWithResponses) GetGroupsWithResponse(ctx context.Context, params 
                 return nil, err
         }</span>
         <span class="cov0" title="0">return ParseGetGroupsResponse(rsp)</span>
+}
+
+// ParseAddDeckResponse parses an HTTP response from a AddDeckWithResponse call
+func ParseAddDeckResponse(rsp *http.Response) (*AddDeckResponse, error) <span class="cov0" title="0">{
+        bodyBytes, err := io.ReadAll(rsp.Body)
+        defer func() </span><span class="cov0" title="0">{ _ = rsp.Body.Close() }</span>()
+        <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">response := &amp;AddDeckResponse{
+                Body:         bodyBytes,
+                HTTPResponse: rsp,
+        }
+
+        switch </span>{
+        case strings.Contains(rsp.Header.Get("Content-Type"), "json") &amp;&amp; rsp.StatusCode == 400:<span class="cov0" title="0">
+                var dest UserError
+                if err := json.Unmarshal(bodyBytes, &amp;dest); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">response.JSON400 = &amp;dest</span>
+
+        case strings.Contains(rsp.Header.Get("Content-Type"), "json") &amp;&amp; rsp.StatusCode == 409:<span class="cov0" title="0">
+                var dest ConflictError
+                if err := json.Unmarshal(bodyBytes, &amp;dest); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">response.JSON409 = &amp;dest</span>
+
+        case strings.Contains(rsp.Header.Get("Content-Type"), "json") &amp;&amp; rsp.StatusCode == 500:<span class="cov0" title="0">
+                var dest InternalServerError
+                if err := json.Unmarshal(bodyBytes, &amp;dest); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">response.JSON500 = &amp;dest</span>
+
+        }
+
+        <span class="cov0" title="0">return response, nil</span>
+}
+
+// ParseAddGroupResponse parses an HTTP response from a AddGroupWithResponse call
+func ParseAddGroupResponse(rsp *http.Response) (*AddGroupResponse, error) <span class="cov0" title="0">{
+        bodyBytes, err := io.ReadAll(rsp.Body)
+        defer func() </span><span class="cov0" title="0">{ _ = rsp.Body.Close() }</span>()
+        <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">response := &amp;AddGroupResponse{
+                Body:         bodyBytes,
+                HTTPResponse: rsp,
+        }
+
+        switch </span>{
+        case strings.Contains(rsp.Header.Get("Content-Type"), "json") &amp;&amp; rsp.StatusCode == 400:<span class="cov0" title="0">
+                var dest UserError
+                if err := json.Unmarshal(bodyBytes, &amp;dest); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">response.JSON400 = &amp;dest</span>
+
+        case strings.Contains(rsp.Header.Get("Content-Type"), "json") &amp;&amp; rsp.StatusCode == 409:<span class="cov0" title="0">
+                var dest ConflictError
+                if err := json.Unmarshal(bodyBytes, &amp;dest); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">response.JSON409 = &amp;dest</span>
+
+        case strings.Contains(rsp.Header.Get("Content-Type"), "json") &amp;&amp; rsp.StatusCode == 500:<span class="cov0" title="0">
+                var dest InternalServerError
+                if err := json.Unmarshal(bodyBytes, &amp;dest); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">response.JSON500 = &amp;dest</span>
+
+        }
+
+        <span class="cov0" title="0">return response, nil</span>
+}
+
+// ParseAddDeckToGroupResponse parses an HTTP response from a AddDeckToGroupWithResponse call
+func ParseAddDeckToGroupResponse(rsp *http.Response) (*AddDeckToGroupResponse, error) <span class="cov0" title="0">{
+        bodyBytes, err := io.ReadAll(rsp.Body)
+        defer func() </span><span class="cov0" title="0">{ _ = rsp.Body.Close() }</span>()
+        <span class="cov0" title="0">if err != nil </span><span class="cov0" title="0">{
+                return nil, err
+        }</span>
+
+        <span class="cov0" title="0">response := &amp;AddDeckToGroupResponse{
+                Body:         bodyBytes,
+                HTTPResponse: rsp,
+        }
+
+        switch </span>{
+        case strings.Contains(rsp.Header.Get("Content-Type"), "json") &amp;&amp; rsp.StatusCode == 400:<span class="cov0" title="0">
+                var dest UserError
+                if err := json.Unmarshal(bodyBytes, &amp;dest); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">response.JSON400 = &amp;dest</span>
+
+        case strings.Contains(rsp.Header.Get("Content-Type"), "json") &amp;&amp; rsp.StatusCode == 409:<span class="cov0" title="0">
+                var dest ConflictError
+                if err := json.Unmarshal(bodyBytes, &amp;dest); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">response.JSON409 = &amp;dest</span>
+
+        case strings.Contains(rsp.Header.Get("Content-Type"), "json") &amp;&amp; rsp.StatusCode == 500:<span class="cov0" title="0">
+                var dest InternalServerError
+                if err := json.Unmarshal(bodyBytes, &amp;dest); err != nil </span><span class="cov0" title="0">{
+                        return nil, err
+                }</span>
+                <span class="cov0" title="0">response.JSON500 = &amp;dest</span>
+
+        }
+
+        <span class="cov0" title="0">return response, nil</span>
 }
 
 // ParseGetGroupsResponse parses an HTTP response from a GetGroupsWithResponse call
@@ -470,6 +940,15 @@ func ParseGetGroupsResponse(rsp *http.Response) (*GetGroupsResponse, error) <spa
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+        // request to create new deck
+        // (POST /api/v1/deck)
+        AddDeck(w http.ResponseWriter, r *http.Request)
+        // request to create new group
+        // (POST /api/v1/group)
+        AddGroup(w http.ResponseWriter, r *http.Request)
+        // request to add deck to group
+        // (PUT /api/v1/group/{group_id}/deck/{deck_id})
+        AddDeckToGroup(w http.ResponseWriter, r *http.Request, groupId string, deckId string)
         // Get Groups
         // (GET /api/v1/groups)
         GetGroups(w http.ResponseWriter, r *http.Request, params GetGroupsParams)
@@ -483,6 +962,71 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// AddDeck operation middleware
+func (siw *ServerInterfaceWrapper) AddDeck(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
+        ctx := r.Context()
+
+        handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) </span><span class="cov0" title="0">{
+                siw.Handler.AddDeck(w, r)
+        }</span>))
+
+        <span class="cov0" title="0">for i := len(siw.HandlerMiddlewares) - 1; i &gt;= 0; i-- </span><span class="cov0" title="0">{
+                handler = siw.HandlerMiddlewares[i](handler)
+        }</span>
+
+        <span class="cov0" title="0">handler.ServeHTTP(w, r.WithContext(ctx))</span>
+}
+
+// AddGroup operation middleware
+func (siw *ServerInterfaceWrapper) AddGroup(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
+        ctx := r.Context()
+
+        handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) </span><span class="cov0" title="0">{
+                siw.Handler.AddGroup(w, r)
+        }</span>))
+
+        <span class="cov0" title="0">for i := len(siw.HandlerMiddlewares) - 1; i &gt;= 0; i-- </span><span class="cov0" title="0">{
+                handler = siw.HandlerMiddlewares[i](handler)
+        }</span>
+
+        <span class="cov0" title="0">handler.ServeHTTP(w, r.WithContext(ctx))</span>
+}
+
+// AddDeckToGroup operation middleware
+func (siw *ServerInterfaceWrapper) AddDeckToGroup(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
+        ctx := r.Context()
+
+        var err error
+
+        // ------------- Path parameter "group_id" -------------
+        var groupId string
+
+        err = runtime.BindStyledParameter("simple", false, "group_id", mux.Vars(r)["group_id"], &amp;groupId)
+        if err != nil </span><span class="cov0" title="0">{
+                siw.ErrorHandlerFunc(w, r, &amp;InvalidParamFormatError{ParamName: "group_id", Err: err})
+                return
+        }</span>
+
+        // ------------- Path parameter "deck_id" -------------
+        <span class="cov0" title="0">var deckId string
+
+        err = runtime.BindStyledParameter("simple", false, "deck_id", mux.Vars(r)["deck_id"], &amp;deckId)
+        if err != nil </span><span class="cov0" title="0">{
+                siw.ErrorHandlerFunc(w, r, &amp;InvalidParamFormatError{ParamName: "deck_id", Err: err})
+                return
+        }</span>
+
+        <span class="cov0" title="0">handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) </span><span class="cov0" title="0">{
+                siw.Handler.AddDeckToGroup(w, r, groupId, deckId)
+        }</span>))
+
+        <span class="cov0" title="0">for i := len(siw.HandlerMiddlewares) - 1; i &gt;= 0; i-- </span><span class="cov0" title="0">{
+                handler = siw.HandlerMiddlewares[i](handler)
+        }</span>
+
+        <span class="cov0" title="0">handler.ServeHTTP(w, r.WithContext(ctx))</span>
+}
 
 // GetGroups operation middleware
 func (siw *ServerInterfaceWrapper) GetGroups(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
@@ -670,6 +1214,12 @@ func HandlerWithOptions(si ServerInterface, options GorillaServerOptions) http.H
                 ErrorHandlerFunc:   options.ErrorHandlerFunc,
         }
 
+        r.HandleFunc(options.BaseURL+"/api/v1/deck", wrapper.AddDeck).Methods("POST")
+
+        r.HandleFunc(options.BaseURL+"/api/v1/group", wrapper.AddGroup).Methods("POST")
+
+        r.HandleFunc(options.BaseURL+"/api/v1/group/{group_id}/deck/{deck_id}", wrapper.AddDeckToGroup).Methods("PUT")
+
         r.HandleFunc(options.BaseURL+"/api/v1/groups", wrapper.GetGroups).Methods("GET")
 
         return r</span>
@@ -678,21 +1228,26 @@ func HandlerWithOptions(si ServerInterface, options GorillaServerOptions) http.H
 // Base64 encoded, gzipped, json marshaled Swagger object
 var swaggerSpec = []string{
 
-        "H4sIAAAAAAAC/+SWUY/bNgzHvwrBDdgGeLFv2wGF3w7r0N1Ti/aGPRSHQbFoR60tqRR116DIdx8kO07S",
-        "+IoUfRmwp9gxRf5I/kXpEzZu8M6SlYD1J2QK3tlA+eUFyQt20eeXxlkhK+lRed+bRolxtnwXnE3/hWZD",
-        "g0pPRmjIK75narHG78pDiHI0C2X2+7eRzXNq3gfcFShbT1ijYlZb3O12BWoKDRufwmCNb2LTUAht7GEP",
-        "CW79jhqB1jEcWHcF3lohtqp/Q/xA/Aez469K4Uvk2dvLHHgJ8/WeLUGZtnzckAXZENMPAZSFaOmjp0ZI",
-        "AyVP4PJnCBk1wf8V/gvICtZKA9OHSEHABBiUJlhvM2wMCXVXTPFzt1Mj069n54nFjBJqmJSQ/kflFFrH",
-        "Q3pCrYR+FjMQzo0PwsZ2qQBGJ9uzv60aaPFD9PorY+wKTJkZJo312xRwcl8cA594vp+duKmQBR7X9Sxz",
-        "2rfwtNg3sGZD7dT8gUJQHYGxOrfWdkkjZpLvJIrRdoUF0kc1+D5B7BUOo8RhFMxCMacISyCaRJme9Ewx",
-        "GqwTReoykwrOZlWk1wuobpb03TSRmfSp0OFxY3oCzy5t6kPELLfVUiJBlMTwu9MLudxtCP68u3sFoxE0",
-        "TtPMPWL8SKtuVcB1Vf10wnxdVXOwlGE3KftYH0ehi6mvh8IuCSNPov/ZZvhsoqeB1fcvW6zfXnAS4K74",
-        "vFh67+ai8yRPn/NT5DS10eU5/H0eisa27lxar8kLw82rW3jumjiQlTyBUxmNZNHPFljgA3EY112tqlWV",
-        "iJwnq7zBGn9dXa0qLNAr2eSESuVN+XBVdvMh25EsIQgbeqAAXnXGpiZAb4KAa2FcCmuSR8pTuzMPZCF1",
-        "CljZLnUxVTVD32qsjw71RMJqICEOuU2nYbMPcWlPsUDv3PvooWU3YKoV1vghEm/3Yqlx+nQouHCk4uiI",
-        "ukyMT2GQ1RPEE/HF4bdHs3FYE6fKZtmlwEwS2ebMYR9yKX5vBiOXFcBYwaWp8wTN3ASmEHsJX+qCa9tA",
-        "34ZxX5xeA3+pqqe232xXnty/frtkxeGesyvw+pIVS9e6fAuJw6B4O4ob9hj5S7Yc1R25xxo3Ir4uy941",
-        "qt+4IPWz6tlVmWbAvwEAAP//2sT9HwsLAAA=",
+        "H4sIAAAAAAAC/+RX3W4bNxN9FYLfB7QFtlq5bYBUd25SuL5pAsdFLwIjoJazEuNdkh4ObQuG3r0gub/S",
+        "KpEdAw2aO2lJzhzOnDMzfOCFqa3RoMnxxQNHuPHg6DcjFcQPp1K+huL6In0PXwqjCXT8KaytVCFIGZ1/",
+        "dEaHb65YQy3Cr/8jlHzB/5f3LvK06vJg809RA99utxmX4ApUNtjhixYDWxq5YaVBJqRUesUkFNd8mwVI",
+        "Z2i8fW5M0ehjQa3CIR72IzhrtBuFbQcbwT3lthLqMZEyha9B0/nraVjJaY/L+aIA50pfBYgxaKwBPwze",
+        "v48sRm4I7ZXRZaUK+h3R4LNlNVp7s/wIBU3BvGhhBoSqzO/WoBmtAeE7xwRDcMZjAQzulSMXYJ4BxQi6",
+        "R0FUBLU7ioF/K1oH7kRntLHAF1wgis0U/Hd9TLuAm3jZeKEe6zbj55oAtajeAd4CfkVR1sxruLdQEEgG",
+        "wRIzcZm5CDWA/8t9DZAFWwrZcpYpx2ohgS03Eax3Aeo2a/zHbLdFwKKxgNQU1QJBEMgPIl6hNFiHX1wK",
+        "gh9J1cC7xDtCpVchAEpGne5+1qFeTS14Kx/pI9awG68QJF+8Dw4b89kQ8MjyVWfENIHMeFfa964datGH",
+        "A4B3nPdbJ130lWfq6sPM7oGAlkTjdJ+yJSooG/rV4JxYAVNaRnLpVWCpagTU0DLtnfGMw72obRVAtBpj",
+        "SWQsUXYinY2HKSASSKgKZIcibVgGFIFnCMIZHXkZ/h6B6nRKYUXhEUGOpcbu1qoCZtGEstJ7jISfTV3E",
+        "kSDvXhk5cZfLNbA/Li/fsrSJFUZChzvB+B5mq1nGXsznP4wwv5jPO2fhhqtGW0OSDFxnTV77wE7xput8",
+        "35Ac+6lm796xAx8pyMHeg176zhUKc1W9Kfni/REdj2+zqVLhju6br5vJcKdb7pcUNwH+KhZ/pUuzT+AL",
+        "sITs9O05a0tO7DQhWYqitLodPOO3gC6dO5nNZ/OAyFjQwiq+4D/PTmZznnEraB0vlAur8tuTXLYtwqRZ",
+        "doxASOnSELdSt7EDhRwwpYfCjDMWj94wAjyXQfXNDJoNpvrNoVCOBv98Z+rfnW5/mp8cttPsa22Ew7/M",
+        "55/f33f4eOLXz58YD4zbjL84xs/UGBS7tq9rgZvBrE+GJaUxDXfN82ObdYlbddXkcObSkPuU1CVlPC13",
+        "o+fRU5PXSvO/kb3+nTZKX/6QCpuS2yjE/CFOHkpuY2L9obyKpEkyTDQ59rFbKukO6fDStCm1AkUNBOhi",
+        "fQxvrlgW2gK/4C0ong2G2b0CPXm0wf/Jk1ffLiW6NzGZQ5xIvRFoqh0QKrgFx6xYKR3aLquUI2bKZMyx",
+        "JdAdRLEn0YfezFDoFezxon+c7VFi7DbaIBOmKCRWGXPtLSvR1DxLDLjxgJueAs1S3/wIPQz5cNz4cQgG",
+        "aNmAOOCfDP9yb9rXS8AQ2TgCBMcI5FHHm7PW5ZT/StWKjguA0sSn5swDaLokIDhfkftUFkxZOvgyGPs6",
+        "PUIOozf/44X6TJI7A2ItjLgSdyZ2e6z4gq+J7CLPK1OIam0cLV7OX57kYR77JwAA//86/7eplRQAAA==",
 }
 
 // GetSwagger returns the content of the embedded swagger specification file
@@ -798,7 +1353,7 @@ func New(logger zerolog.Logger, controller logic.Controller) *ReprtClient <span 
 
 func (rc ReprtClient) GetGroups(w http.ResponseWriter, r *http.Request, params api.GetGroupsParams) <span class="cov8" title="1">{
         log := rc.logger.With().Str("method", "GetGroups").Logger()
-
+        w.Header().Set("Content-Type", "application/json")
         groups, err := rc.controller.GetGroups(r.Context(), params.From, params.To, params.Limit, params.Offset)
         if err != nil </span><span class="cov8" title="1">{
                 log.Error().Err(err).Msgf("while getting groups with: %+v", params)
@@ -810,6 +1365,7 @@ func (rc ReprtClient) GetGroups(w http.ResponseWriter, r *http.Request, params a
                         StatusCode: status,
                 }
                 json.NewEncoder(w).Encode(errObj)
+                return
         }</span>
         <span class="cov8" title="1">g := make(api.GetGroups, len(groups))
         for i, group := range groups </span><span class="cov8" title="1">{
@@ -821,17 +1377,7 @@ func (rc ReprtClient) GetGroups(w http.ResponseWriter, r *http.Request, params a
                         UpdatedAt: group.UpdatedAt,
                 }
         }</span>
-        <span class="cov8" title="1">w.Header().Set("Content-Type", "application/json")
-        json.NewEncoder(w).Encode(g)</span>
-}
-
-func toStatus(err error) int <span class="cov8" title="1">{
-        switch </span>{
-        case errors.Is(err, logic.ErrInvalidToBeforeFrom):<span class="cov8" title="1">
-                return 400</span>
-        default:<span class="cov0" title="0">
-                return 500</span>
-        }
+        <span class="cov8" title="1">json.NewEncoder(w).Encode(g)</span>
 }
 
 func decksFromDecks(fromService []models.Deck) []api.Deck <span class="cov8" title="1">{
@@ -845,6 +1391,123 @@ func decksFromDecks(fromService []models.Deck) []api.Deck <span class="cov8" tit
                 }
         }</span>
         <span class="cov8" title="1">return apiDecks</span>
+}
+
+func (rc ReprtClient) AddGroup(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
+        log := rc.logger.With().Str("method", "AddGroup").Logger()
+
+        w.Header().Set("Content-Type", "application/json")
+
+        var groupName api.GroupName
+        err := json.NewDecoder(r.Body).Decode(&amp;groupName)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Error().Err(err).Msg("while trying to read request body")
+                status := toStatus(err)
+                w.WriteHeader(status)
+                errObj := api.ErrorObject{
+                        Error:      err.Error(),
+                        Message:    fmt.Sprintf("error in reading request body"),
+                        StatusCode: status,
+                }
+                json.NewEncoder(w).Encode(errObj)
+                return
+        }</span>
+        <span class="cov0" title="0">defer r.Body.Close()
+
+        group, err := rc.controller.CreateGroup(r.Context(), groupName.GroupName)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Error().Err(err).Msg("while trying create group")
+                status := toStatus(err)
+                w.WriteHeader(status)
+                errObj := api.ErrorObject{
+                        Error:      err.Error(),
+                        Message:    fmt.Sprintf("while trying create group"),
+                        StatusCode: status,
+                }
+                json.NewEncoder(w).Encode(errObj)
+                return
+        }</span>
+        <span class="cov0" title="0">w.Header().Set("Content-Type", "text/plain")
+        w.WriteHeader(http.StatusCreated)
+        w.Write([]byte(group))</span>
+}
+
+func (rc ReprtClient) AddDeck(w http.ResponseWriter, r *http.Request) <span class="cov0" title="0">{
+        log := rc.logger.With().Str("method", "AddDeck").Logger()
+
+        w.Header().Set("Content-Type", "application/json")
+
+        var deckName api.DeckName
+        err := json.NewDecoder(r.Body).Decode(&amp;deckName)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Error().Err(err).Msg("while trying to read request body")
+                status := toStatus(err)
+                w.WriteHeader(status)
+                errObj := api.ErrorObject{
+                        Error:      err.Error(),
+                        Message:    fmt.Sprintf("error in reading request body"),
+                        StatusCode: status,
+                }
+                json.NewEncoder(w).Encode(errObj)
+                return
+        }</span>
+        <span class="cov0" title="0">defer r.Body.Close()
+
+        deck, err := rc.controller.CreateDeck(r.Context(), deckName.DeckName)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Error().Err(err).Msg("while trying create deck")
+                status := toStatus(err)
+                w.WriteHeader(status)
+                errObj := api.ErrorObject{
+                        Error:      err.Error(),
+                        Message:    fmt.Sprintf("while trying create deck"),
+                        StatusCode: status,
+                }
+                json.NewEncoder(w).Encode(errObj)
+                return
+        }</span>
+
+        <span class="cov0" title="0">w.Header().Set("Content-Type", "plain/text")
+
+        w.WriteHeader(http.StatusCreated)
+        w.Write([]byte(deck))</span>
+}
+
+func (rc ReprtClient) AddDeckToGroup(w http.ResponseWriter, r *http.Request, groupId string, deckId string) <span class="cov0" title="0">{
+        log := rc.logger.With().Str("method", "AddDeckToGroup").Logger()
+
+        w.Header().Set("Content-Type", "application/json")
+
+        err := rc.controller.AddDeckToGroup(r.Context(), groupId, deckId)
+        if err != nil </span><span class="cov0" title="0">{
+                log.Error().Err(err).Msg("while trying create deck")
+                status := toStatus(err)
+                w.WriteHeader(status)
+                errObj := api.ErrorObject{
+                        Error:      err.Error(),
+                        Message:    fmt.Sprintf("while trying create deck"),
+                        StatusCode: status,
+                }
+                json.NewEncoder(w).Encode(errObj)
+                return
+        }</span>
+
+        <span class="cov0" title="0">w.Header().Set("Content-Type", "plain/text")
+        w.WriteHeader(http.StatusCreated)
+        w.Write([]byte(groupId))</span>
+}
+
+func toStatus(err error) int <span class="cov8" title="1">{
+        switch </span>{
+        case errors.Is(err, logic.ErrInvalidToBeforeFrom),
+                errors.Is(err, logic.ErrInvalidGroupName),
+                errors.Is(err, logic.ErrInvalidDeckName),
+                errors.Is(err, logic.ErrEmptyGroupID),
+                errors.Is(err, logic.ErrEmptyDeckID):<span class="cov8" title="1">
+                return http.StatusBadRequest</span>
+        default:<span class="cov0" title="0">
+                return http.StatusInternalServerError</span>
+        }
 }
 </pre>
 		
@@ -1124,7 +1787,20 @@ import (
         "time"
 )
 
-var _ GroupDataAccess = &amp;GroupDAO{}
+var (
+        _ GroupDataAccess = &amp;GroupDAO{}
+
+        deckFromGroupsLookup = bson.D{
+                {"$lookup",
+                        bson.D{
+                                {"from", "decks"},
+                                {"localField", "deck_ids"},
+                                {"foreignField", "_id"},
+                                {"as", "decks"},
+                        },
+                },
+        }
+)
 
 type (
         GroupDataAccess interface {
@@ -1133,7 +1809,6 @@ type (
                 GetGroupsWithDecks(ctx context.Context, from time.Time, to *time.Time, limit, offset int) ([]models.GroupWithDecks, error)
                 DeleteGroup(ctx context.Context, groupID string) error
                 GetGroupByName(ctx context.Context, groupName string) (models.GroupWithDecks, error)
-
                 AddDeckToGroup(ctx context.Context, groupID, deckID string) error
         }
         GroupDAO struct {
@@ -1191,23 +1866,12 @@ func (g *GroupDAO) UpdateGroup(ctx context.Context, group models.Group) error <s
 }
 
 func (g *GroupDAO) GetGroupsWithDecks(ctx context.Context, from time.Time, to *time.Time, limit, offset int) ([]models.GroupWithDecks, error) <span class="cov8" title="1">{
-        logger := g.log.With().Str("method", "GetWithCards").Logger()
+        logger := g.log.With().Str("method", "GetGroupsWithDecks").Logger()
         logger.Info().Msgf("Getting GetGroupsWithDecks %v - %v, limit: %d offset %d", from, to, limit, offset)
-
-        lookupCards :=
-                bson.D{{"$lookup",
-                        bson.D{
-                                {"from", "decks"},
-                                {"localField", "_id"},
-                                {"foreignField", "group_ids"},
-                                {"as", "decks"},
-                        },
-                },
-                }
 
         filter := append(
                 pipeline.Paginate(from, to, limit, offset),
-                lookupCards,
+                deckFromGroupsLookup,
         )
         logger.Debug().Msgf("%+v", filter)
 
@@ -1271,20 +1935,10 @@ func (g *GroupDAO) AddDeckToGroup(ctx context.Context, groupID, deckID string) e
 func (g *GroupDAO) GetGroupByName(ctx context.Context, groupName string) (models.GroupWithDecks, error) <span class="cov8" title="1">{
         logger := g.log.With().Str("method", "deleteGroup").Logger()
         match := bson.D{{"$match", bson.D{{"name", "test"}}}}
-        lookupDecks := bson.D{
-                {"$lookup",
-                        bson.D{
-                                {"from", "decks"},
-                                {"localField", "_id"},
-                                {"foreignField", "group_ids"},
-                                {"as", "decks"},
-                        },
-                },
-        }
 
         filter := bson.A{
                 match,
-                lookupDecks,
+                deckFromGroupsLookup,
         }
         logger.Debug().Msgf("%+v", filter)
 
@@ -1645,6 +2299,7 @@ func NewRepository(logger zerolog.Logger, db *mongo.Database) *DAO <span class="
 import (
         "context"
         "errors"
+        "github.com/google/uuid"
         "github.com/rmarken/reptr/service/internal/database"
         "github.com/rmarken/reptr/service/internal/models"
         "github.com/rs/zerolog"
@@ -1657,10 +2312,10 @@ var _ Controller = &amp;Logic{}
 
 type (
         Controller interface {
-                CreateGroup(ctx context.Context, group models.Group) (string, error)
+                CreateGroup(ctx context.Context, groupName string) (string, error)
                 AddDeckToGroup(ctx context.Context, groupID, deckID string) error
                 GetGroups(ctx context.Context, from time.Time, to *time.Time, limit, offset int) ([]models.GroupWithDecks, error)
-                CreateDeck(ctx context.Context, deck models.Deck) (string, error)
+                CreateDeck(ctx context.Context, deckName string) (string, error)
                 GetDecks(ctx context.Context, from time.Time, to *time.Time, limit, offset int) ([]models.DeckWithCards, error)
                 AddCardToDeck(ctx context.Context, deckID string, card models.Card) error
                 UpdateCard(ctx context.Context, card models.Card) error
@@ -1685,11 +2340,21 @@ func New(logger zerolog.Logger, db *mongo.Database) *Logic <span class="cov0" ti
 }</span>
 
 // CreateDeck attempts to insert [models.Deck] into mongo. If repo returns an error, the error is logged and returned.
-func (l *Logic) CreateDeck(ctx context.Context, deck models.Deck) (string, error) <span class="cov8" title="1">{
+func (l *Logic) CreateDeck(ctx context.Context, deckName string) (string, error) <span class="cov8" title="1">{
         logger := l.logger.With().Str("module", "CreateDeck").Logger()
-        logger.Info().Msgf("insertDeck: %+v", deck)
+        logger.Info().Msgf("insertDeck: %s", deckName)
 
-        id, err := l.repo.InsertDeck(ctx, deck)
+        if deckName == "" </span><span class="cov0" title="0">{
+                logger.Error().Err(ErrInvalidGroupName).Msgf("deckName: %s", deckName)
+                return "", ErrInvalidDeckName
+        }</span>
+
+        <span class="cov8" title="1">id, err := l.repo.InsertDeck(ctx, models.Deck{
+                ID:        uuid.NewString(),
+                Name:      deckName,
+                CreatedAt: time.Now(),
+                UpdatedAt: time.Now(),
+        })
         if err != nil </span><span class="cov8" title="1">{
                 l.logger.Error().Err(err).Msg("while inserting deck")
                 return "", err
@@ -1796,10 +2461,20 @@ func (l *Logic) RemoveDownvoteDeck(ctx context.Context, deckID, userID string) e
         <span class="cov8" title="1">return nil</span>
 }
 
-func (l *Logic) CreateGroup(ctx context.Context, group models.Group) (string, error) <span class="cov0" title="0">{
+func (l *Logic) CreateGroup(ctx context.Context, groupName string) (string, error) <span class="cov0" title="0">{
         logger := l.logger.With().Str("module", "CreateGroup").Logger()
-        logger.Info().Msgf("CreateGroup: %+v", group)
-        gpID, err := l.repo.InsertGroup(ctx, group)
+        logger.Info().Msgf("CreateGroup: %s", groupName)
+        if groupName == "" </span><span class="cov0" title="0">{
+                logger.Error().Err(ErrInvalidGroupName).Msgf("groupName: %s", groupName)
+                return "", ErrInvalidGroupName
+        }</span>
+        <span class="cov0" title="0">gpID, err := l.repo.InsertGroup(ctx, models.Group{
+                ID:        uuid.NewString(),
+                Name:      groupName,
+                CreatedAt: time.Now(),
+                UpdatedAt: time.Now(),
+                DeletedAt: nil,
+        })
         if err != nil </span><span class="cov0" title="0">{
                 l.logger.Error().Err(err).Msg("while inserting group")
                 return "", err
@@ -1811,7 +2486,17 @@ func (l *Logic) AddDeckToGroup(ctx context.Context, groupID, deckID string) erro
         logger := l.logger.With().Str("module", "AddDeckToGroup").Logger()
         logger.Info().Msgf("Adding deck: %s to group: %s", deckID, groupID)
 
-        err := l.repo.AddDeckToGroup(ctx, groupID, deckID)
+        if groupID == "" </span><span class="cov0" title="0">{
+                logger.Error().Err(ErrEmptyDeckID).Msgf("group: %s", groupID)
+                return ErrEmptyDeckID
+        }</span>
+
+        <span class="cov0" title="0">if deckID == "" </span><span class="cov0" title="0">{
+                logger.Error().Err(ErrEmptyDeckID).Msgf("deck: %s", deckID)
+                return ErrEmptyDeckID
+        }</span>
+
+        <span class="cov0" title="0">err := l.repo.AddDeckToGroup(ctx, groupID, deckID)
         if err != nil </span><span class="cov0" title="0">{
                 logger.Error().Err(err).Msgf("while adding deck: %s to group: %s", deckID, groupID)
                 return err
@@ -1913,7 +2598,7 @@ func (mr *MockControllerMockRecorder) AddDeckToGroup(arg0, arg1, arg2 any) *gomo
 }</span>
 
 // CreateDeck mocks base method.
-func (m *MockController) CreateDeck(arg0 context.Context, arg1 models.Deck) (string, error) <span class="cov0" title="0">{
+func (m *MockController) CreateDeck(arg0 context.Context, arg1 string) (string, error) <span class="cov0" title="0">{
         m.ctrl.T.Helper()
         ret := m.ctrl.Call(m, "CreateDeck", arg0, arg1)
         ret0, _ := ret[0].(string)
@@ -1928,7 +2613,7 @@ func (mr *MockControllerMockRecorder) CreateDeck(arg0, arg1 any) *gomock.Call <s
 }</span>
 
 // CreateGroup mocks base method.
-func (m *MockController) CreateGroup(arg0 context.Context, arg1 models.Group) (string, error) <span class="cov0" title="0">{
+func (m *MockController) CreateGroup(arg0 context.Context, arg1 string) (string, error) <span class="cov0" title="0">{
         m.ctrl.T.Helper()
         ret := m.ctrl.Call(m, "CreateGroup", arg0, arg1)
         ret0, _ := ret[0].(string)
